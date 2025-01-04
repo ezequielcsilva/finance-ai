@@ -1,6 +1,6 @@
 # Finance AI
 
-![Finance AI - Cover](public/capa.png)
+![Finance AI - Cover](public/Capa.png)
 
 **Finance AI** is an innovative financial management platform designed to help users track and analyze their financial transactions with ease. Powered by artificial intelligence, this SaaS platform offers analytics dashboards, transaction tracking, and subscription plans to unlock advanced features like unlimited transactions and AI-powered custom financial reports.
 
