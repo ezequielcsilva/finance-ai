@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "prepare": "husky && npx prisma generate"
+    "prepare": "husky && prisma generate"
   },
   "dependencies": {
     "@clerk/nextjs": "^5.7.5",
