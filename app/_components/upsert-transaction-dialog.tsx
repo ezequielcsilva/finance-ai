@@ -1,4 +1,5 @@
 import { Button } from "./ui/button";
+import { toast } from "sonner";
 import {
   Dialog,
   DialogClose,
@@ -99,8 +100,18 @@ const UpsertTransactionDialog = ({
       await upsertTransaction({ ...data, id: transactionId });
       setIsOpen(false);
       form.reset();
+      toast.success(
+        transactionId
+          ? "Transação atualizada com sucesso!"
+          : "Transação adicionada com sucesso!",
+      );
     } catch (error) {
       console.error(error);
+      // Server action errors are not detailed in production builds, so the
+      // message stays generic (e.g. the basic plan's monthly limit).
+      toast.error(
+        "Não foi possível salvar a transação. Verifique o limite do seu plano e tente novamente.",
+      );
     }
   };
 

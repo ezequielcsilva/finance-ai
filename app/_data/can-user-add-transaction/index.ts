@@ -1,4 +1,5 @@
 import { getCurrentUser } from "@/app/_lib/auth";
+import { canCreateTransaction } from "@/app/_constants/plans";
 import { getCurrentMonthTransactions } from "../get-current-month-transactions";
 
 export const canUserAddTransaction = async () => {
@@ -10,8 +11,5 @@ export const canUserAddTransaction = async () => {
     return true;
   }
   const currentMonthTransactions = await getCurrentMonthTransactions();
-  if (currentMonthTransactions >= 10) {
-    return false;
-  }
-  return true;
+  return canCreateTransaction(user.subscriptionPlan, currentMonthTransactions);
 };

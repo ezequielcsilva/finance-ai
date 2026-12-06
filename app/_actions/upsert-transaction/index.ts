@@ -2,6 +2,8 @@
 
 import { db } from "@/app/_lib/prisma";
 import { requireUserId } from "@/app/_lib/auth";
+import { canUserAddTransaction } from "@/app/_data/can-user-add-transaction";
+import { TRANSACTION_LIMIT_REACHED_MESSAGE } from "@/app/_constants/plans";
 import {
   TransactionCategory,
   TransactionPaymentMethod,
@@ -32,6 +34,11 @@ export const upsertTransaction = async (params: UpsertTransactionParams) => {
     if (!existing) {
       throw new Error("Transaction not found");
     }
+  } else if (!(await canUserAddTransaction())) {
+    // The button is disabled in the UI, but the limit of the basic plan must
+    // also hold for direct calls to this server action. Editing is always
+    // allowed: it does not create a new transaction.
+    throw new Error(TRANSACTION_LIMIT_REACHED_MESSAGE);
   }
   await db.transaction.upsert({
     update: { ...params, userId },
@@ -41,4 +48,5 @@ export const upsertTransaction = async (params: UpsertTransactionParams) => {
     },
   });
   revalidatePath("/transactions");
+  revalidatePath("/");
 };

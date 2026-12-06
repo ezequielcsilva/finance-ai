@@ -4,22 +4,18 @@
  * deletes rows of its own "test_" user ids.
  */
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  createTestTransaction,
+  deleteTestTransactions,
+  requireDatabaseUrl,
+} from "../helpers/transactions";
+import { resetSession, signInAs } from "../helpers/session";
 
-if (!process.env.DATABASE_URL) {
-  throw new Error(
-    "DATABASE_URL is required for integration tests (try scripts/local-postgres.sh start).",
-  );
-}
+requireDatabaseUrl();
 
-// The signed-in user is controlled by the test instead of Clerk/cookies.
-const session = vi.hoisted(() => ({ userId: null as string | null }));
-vi.mock("@/app/_lib/auth", () => ({
-  getCurrentUserId: async () => session.userId,
-  requireUserId: async () => {
-    if (!session.userId) throw new Error("Unauthorized");
-    return session.userId;
-  },
-}));
+vi.mock("@/app/_lib/auth", async () =>
+  (await import("../helpers/session")).mockAuthModule(),
+);
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 
 const { db } = await import("@/app/_lib/prisma");
@@ -34,39 +30,35 @@ const BOB = "test_isolation_bob";
 const now = new Date();
 const month = String(now.getMonth() + 1).padStart(2, "0");
 const year = String(now.getFullYear());
-
-const createTransaction = (userId: string, name: string, amount: number) =>
-  db.transaction.create({
-    data: {
-      userId,
-      name,
-      amount,
-      type: "EXPENSE",
-      category: "FOOD",
-      paymentMethod: "PIX",
-      date: new Date(now.getFullYear(), now.getMonth(), 2, 12),
-    },
-  });
-
-const cleanup = () =>
-  db.transaction.deleteMany({ where: { userId: { in: [ALICE, BOB] } } });
+const thisMonth = (day: number, hour = 12) =>
+  new Date(now.getFullYear(), now.getMonth(), day, hour);
 
 beforeEach(async () => {
-  session.userId = null;
-  await cleanup();
+  resetSession();
+  await deleteTestTransactions(db, [ALICE, BOB]);
 });
 
 afterAll(async () => {
-  await cleanup();
+  await deleteTestTransactions(db, [ALICE, BOB]);
   await db.$disconnect();
 });
 
 describe("transaction isolation", () => {
   it("dashboard only aggregates the signed-in user's transactions", async () => {
-    await createTransaction(ALICE, "Alice lunch", 10);
-    await createTransaction(BOB, "Bob lunch", 999);
+    await createTestTransaction(db, {
+      userId: ALICE,
+      name: "Alice lunch",
+      amount: 10,
+      date: thisMonth(2),
+    });
+    await createTestTransaction(db, {
+      userId: BOB,
+      name: "Bob lunch",
+      amount: 999,
+      date: thisMonth(2),
+    });
 
-    session.userId = ALICE;
+    signInAs(ALICE);
     const dashboard = await getDashboard(month, year);
     expect(dashboard.expensesTotal).toBe(10);
     expect(
@@ -75,9 +67,13 @@ describe("transaction isolation", () => {
   });
 
   it("a user cannot delete another user's transaction", async () => {
-    const bobTransaction = await createTransaction(BOB, "Bob rent", 100);
+    const bobTransaction = await createTestTransaction(db, {
+      userId: BOB,
+      name: "Bob rent",
+      amount: 100,
+    });
 
-    session.userId = ALICE;
+    signInAs(ALICE);
     await expect(
       deleteTransaction({ transactionId: bobTransaction.id }),
     ).rejects.toThrow("Transaction not found");
@@ -85,7 +81,7 @@ describe("transaction isolation", () => {
       await db.transaction.findUnique({ where: { id: bobTransaction.id } }),
     ).not.toBeNull();
 
-    session.userId = BOB;
+    signInAs(BOB);
     await deleteTransaction({ transactionId: bobTransaction.id });
     expect(
       await db.transaction.findUnique({ where: { id: bobTransaction.id } }),
@@ -93,9 +89,13 @@ describe("transaction isolation", () => {
   });
 
   it("a user cannot edit another user's transaction", async () => {
-    const bobTransaction = await createTransaction(BOB, "Bob rent", 100);
+    const bobTransaction = await createTestTransaction(db, {
+      userId: BOB,
+      name: "Bob rent",
+      amount: 100,
+    });
 
-    session.userId = ALICE;
+    signInAs(ALICE);
     await expect(
       upsertTransaction({
         id: bobTransaction.id,
@@ -116,7 +116,7 @@ describe("transaction isolation", () => {
   });
 
   it("new transactions are always owned by the signed-in user", async () => {
-    session.userId = ALICE;
+    signInAs(ALICE);
     await upsertTransaction({
       name: "Alice coffee",
       amount: 5,
@@ -126,12 +126,71 @@ describe("transaction isolation", () => {
       date: new Date(),
     });
     const created = await db.transaction.findFirst({
-      where: { name: "Alice coffee" },
+      where: { name: "Alice coffee", userId: { in: [ALICE, BOB] } },
     });
     expect(created?.userId).toBe(ALICE);
   });
 
   it("anonymous requests are rejected", async () => {
     await expect(getDashboard(month, year)).rejects.toThrow("Unauthorized");
+  });
+});
+
+describe("dashboard month boundaries", () => {
+  it("includes transactions on the last day of the month", async () => {
+    const lastDay = new Date(
+      now.getFullYear(),
+      now.getMonth() + 1,
+      0,
+    ).getDate();
+    await createTestTransaction(db, {
+      userId: ALICE,
+      name: "Last day",
+      amount: 40,
+      date: thisMonth(lastDay, 18),
+    });
+    await createTestTransaction(db, {
+      userId: ALICE,
+      name: "First day",
+      amount: 60,
+      date: thisMonth(1, 0),
+    });
+
+    signInAs(ALICE);
+    const dashboard = await getDashboard(month, year);
+    expect(dashboard.expensesTotal).toBe(100);
+    expect(
+      dashboard.lastTransactions.map((t: { name: string }) => t.name),
+    ).toEqual(["Last day", "First day"]);
+  });
+
+  it("excludes transactions from the neighbouring months", async () => {
+    await createTestTransaction(db, {
+      userId: ALICE,
+      name: "Previous month",
+      date: new Date(now.getFullYear(), now.getMonth(), 0, 23, 59),
+    });
+    await createTestTransaction(db, {
+      userId: ALICE,
+      name: "Next month",
+      date: new Date(now.getFullYear(), now.getMonth() + 1, 1, 0, 0),
+    });
+
+    signInAs(ALICE);
+    const dashboard = await getDashboard(month, year);
+    expect(dashboard.lastTransactions).toEqual([]);
+    expect(dashboard.expensesTotal).toBe(0);
+  });
+
+  it("returns zeros instead of NaN for an empty month", async () => {
+    signInAs(ALICE);
+    const dashboard = await getDashboard(month, year);
+    expect(dashboard.typesPercentage).toEqual({
+      DEPOSIT: 0,
+      EXPENSE: 0,
+      INVESTMENT: 0,
+    });
+    expect(dashboard.balance).toBe(0);
+    expect(dashboard.totalExpensePerCategory).toEqual([]);
   });
 });

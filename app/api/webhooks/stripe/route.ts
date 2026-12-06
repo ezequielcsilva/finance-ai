@@ -1,60 +1,43 @@
 import { updateUserSubscription } from "@/app/_lib/auth";
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
+import { handleStripeEvent } from "./handle-event";
 
 export const POST = async (request: Request) => {
   if (!process.env.STRIPE_SECRET_KEY || !process.env.STRIPE_WEBHOOK_SECRET) {
-    return NextResponse.error();
+    return NextResponse.json(
+      { error: "Stripe is not configured" },
+      { status: 500 },
+    );
   }
   const signature = request.headers.get("stripe-signature");
   if (!signature) {
-    return NextResponse.error();
+    return NextResponse.json({ error: "Missing signature" }, { status: 400 });
   }
   const text = await request.text();
   const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
     apiVersion: "2024-12-18.acacia",
   });
-  const event = stripe.webhooks.constructEvent(
-    text,
-    signature,
-    process.env.STRIPE_WEBHOOK_SECRET,
-  );
 
-  switch (event.type) {
-    case "invoice.paid": {
-      // Atualizar o usuário com o seu novo plano
-      const { customer, subscription, subscription_details } =
-        event.data.object;
-      const clerkUserId = subscription_details?.metadata?.clerk_user_id;
-      if (!clerkUserId) {
-        return NextResponse.error();
-      }
-      await updateUserSubscription(clerkUserId, {
-        subscriptionPlan: "premium",
-        stripeCustomerId:
-          typeof customer === "string" ? customer : (customer?.id ?? null),
-        stripeSubscriptionId:
-          typeof subscription === "string"
-            ? subscription
-            : (subscription?.id ?? null),
-      });
-      break;
-    }
-    case "customer.subscription.deleted": {
-      // Remover plano premium do usuário
-      const subscription = await stripe.subscriptions.retrieve(
-        event.data.object.id,
-      );
-      const clerkUserId = subscription.metadata.clerk_user_id;
-      if (!clerkUserId) {
-        return NextResponse.error();
-      }
-      await updateUserSubscription(clerkUserId, {
-        subscriptionPlan: null,
-        stripeCustomerId: null,
-        stripeSubscriptionId: null,
-      });
-    }
+  let event: Stripe.Event;
+  try {
+    event = stripe.webhooks.constructEvent(
+      text,
+      signature,
+      process.env.STRIPE_WEBHOOK_SECRET,
+    );
+  } catch {
+    // Invalid signature or payload: reject without crashing the route.
+    return NextResponse.json({ error: "Invalid signature" }, { status: 400 });
+  }
+
+  const result = await handleStripeEvent(event, {
+    updateUserSubscription,
+    retrieveSubscription: (id) => stripe.subscriptions.retrieve(id),
+  });
+  if (result.status === "ignored" && result.reason.startsWith("missing")) {
+    // Same as before: Stripe retries events answered with an error.
+    return NextResponse.json({ error: result.reason }, { status: 400 });
   }
   return NextResponse.json({ received: true });
 };

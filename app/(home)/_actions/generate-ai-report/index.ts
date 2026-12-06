@@ -2,6 +2,7 @@
 
 import { db } from "@/app/_lib/prisma";
 import { getCurrentUser } from "@/app/_lib/auth";
+import { getMonthDateRange } from "@/app/_lib/date-range";
 import OpenAI from "openai";
 import { GenerateAiReportSchema, generateAiReportSchema } from "./schema";
 
@@ -32,10 +33,7 @@ export const generateAiReport = async ({
   const transactions = await db.transaction.findMany({
     where: {
       userId: user.id,
-      date: {
-        gte: new Date(`${year}-${month}-01`),
-        lt: new Date(Number(year), Number(month), 0),
-      },
+      date: getMonthDateRange(month, year),
     },
   });
   // mandar as transações para o ChatGPT e pedir para ele gerar um relatório com insights

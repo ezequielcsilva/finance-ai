@@ -6,6 +6,7 @@ import AcquirePlanButton from "./_components/acquire-plan-button";
 import { Badge } from "../_components/ui/badge";
 import { getCurrentMonthTransactions } from "../_data/get-current-month-transactions";
 import { getCurrentUser } from "../_lib/auth";
+import { FREE_PLAN_MONTHLY_TRANSACTION_LIMIT } from "../_constants/plans";
 import { isStripeMocked } from "../_lib/stripe-mock";
 
 const SubscriptionPage = async () => {
@@ -37,7 +38,9 @@ const SubscriptionPage = async () => {
               <div className="flex items-center gap-2">
                 <CheckIcon className="text-primary" />
                 <p>
-                  Apenas 10 transações por mês ({currentMonthTransactions}/10)
+                  Apenas {FREE_PLAN_MONTHLY_TRANSACTION_LIMIT} transações por
+                  mês ({currentMonthTransactions}/
+                  {FREE_PLAN_MONTHLY_TRANSACTION_LIMIT})
                 </p>
               </div>
               <div className="flex items-center gap-2">

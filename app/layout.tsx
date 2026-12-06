@@ -6,6 +6,7 @@ import { ClerkProvider } from "@clerk/nextjs";
 import { dark } from "@clerk/themes";
 import { getAuthProviderName, getCurrentUser } from "./_lib/auth";
 import { AuthSessionProvider } from "./_components/auth-session-provider";
+import { Toaster } from "sonner";
 
 export const metadata: Metadata = {
   title: process.env.NEXT_PUBLIC_APP_NAME || "App",
@@ -34,6 +35,7 @@ export default async function RootLayout({
             }}
           >
             {content}
+            <Toaster theme="dark" richColors />
           </AuthSessionProvider>
         </body>
       </html>
@@ -50,6 +52,7 @@ export default async function RootLayout({
         >
           <AuthSessionProvider value={{ provider, localUser: null }}>
             {content}
+            <Toaster theme="dark" richColors />
           </AuthSessionProvider>
         </ClerkProvider>
       </body>
