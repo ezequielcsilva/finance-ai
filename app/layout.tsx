@@ -1,14 +1,11 @@
 import type { Metadata } from "next";
-import { Mulish } from "next/font/google";
+// Mulish is bundled from npm (no request to Google Fonts at build/dev time).
+import "@fontsource-variable/mulish";
 import "./globals.css";
 import { ClerkProvider } from "@clerk/nextjs";
 import { dark } from "@clerk/themes";
 import { getAuthProviderName, getCurrentUser } from "./_lib/auth";
 import { AuthSessionProvider } from "./_components/auth-session-provider";
-
-const mulish = Mulish({
-  subsets: ["latin-ext"],
-});
 
 export const metadata: Metadata = {
   title: process.env.NEXT_PUBLIC_APP_NAME || "App",
@@ -29,7 +26,7 @@ export default async function RootLayout({
     const user = await getCurrentUser();
     return (
       <html lang="en">
-        <body className={`${mulish.className} dark antialiased`}>
+        <body className="dark antialiased">
           <AuthSessionProvider
             value={{
               provider,
@@ -45,7 +42,7 @@ export default async function RootLayout({
 
   return (
     <html lang="en">
-      <body className={`${mulish.className} dark antialiased`}>
+      <body className="dark antialiased">
         <ClerkProvider
           appearance={{
             baseTheme: dark,

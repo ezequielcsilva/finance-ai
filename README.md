@@ -154,10 +154,25 @@ To run without these credentials, see [Running locally without external credenti
 For development and automated tests the app can run with **no Clerk, Stripe or
 OpenAI keys**, using a local authentication provider with seeded test users.
 
-1. Start PostgreSQL (or point `DATABASE_URL` to any Postgres instance):
+1. Start PostgreSQL, with Docker **or** without it:
 
    ```bash
+   # With Docker (pinned postgres:16, port from POSTGRES_PORT, default 5432)
    docker compose up -d
+
+   # Without Docker, using the PostgreSQL binaries installed on the machine
+   npm run db:local -- start   # prints the DATABASE_URL to use
+   npm run db:local -- stop
+   ```
+
+   Several sessions/projects on the same host must not share a port or a
+   database. Give each one its own port (and, with Docker, its own project
+   name), then use that port in `DATABASE_URL`:
+
+   ```bash
+   POSTGRES_PORT=5433 docker compose -p finance-ai-2 up -d
+   # or
+   POSTGRES_PORT=5433 npm run db:local -- start
    ```
 
 2. Create a `.env` file with only:
@@ -183,10 +198,10 @@ OpenAI keys**, using a local authentication provider with seeded test users.
    The login page lists the seeded users. Pick one to sign in; use **Sair** in
    the navbar to sign out and switch users.
 
-| User        | Id                 | Plan    | Use it to test                          |
-| ----------- | ------------------ | ------- | --------------------------------------- |
-| Ana Local   | `local_user_ana`   | Basic   | 10 transactions/month limit, upsell     |
-| Bruno Local | `local_user_bruno` | Premium | Unlimited transactions, AI report       |
+| User        | Id                 | Plan    | Use it to test                      |
+| ----------- | ------------------ | ------- | ----------------------------------- |
+| Ana Local   | `local_user_ana`   | Basic   | 10 transactions/month limit, upsell |
+| Bruno Local | `local_user_bruno` | Premium | Unlimited transactions, AI report   |
 
 Each user only sees and changes their own transactions. The users are defined
 in `prisma/fixtures/local-users.json`; the seed only touches rows of these
@@ -208,9 +223,38 @@ in `prisma/fixtures/local-users.json`; the seed only touches rows of these
 fail with an explicit error instead of exposing the local login. Production
 keeps using Clerk, which is the default when `AUTH_PROVIDER` is not set.
 
+**Production build**: since a `.env` with `AUTH_PROVIDER=local` makes
+`npm run build` fail on purpose, override it when you want to check the build.
+The Clerk build does not need real keys:
+
+```bash
+AUTH_PROVIDER=clerk npm run build
+```
+
+**Fonts**: Mulish is bundled from npm (`@fontsource-variable/mulish`), so dev
+and build do not need access to Google Fonts.
+
 All authentication goes through `app/_lib/auth` (`getCurrentUserId`,
 `requireUserId`, `getCurrentUser`, `updateUserSubscription`); application code
 should not import `@clerk/nextjs/server` directly.
+
+## ✅ Tests
+
+```bash
+npm test                    # unit tests, no database or credentials needed
+npm run test:integration    # user data isolation tests, needs DATABASE_URL
+```
+
+Integration tests run the real server actions and queries against PostgreSQL
+(with the signed-in user mocked) and only touch their own `test_` user ids.
+Apply the migrations first:
+
+```bash
+npm run db:local -- start
+export DATABASE_URL="$(scripts/local-postgres.sh url)"
+npx prisma migrate deploy
+npm run test:integration
+```
 
 ## 🧑‍💻 Scripts
 
@@ -218,6 +262,9 @@ should not import `@clerk/nextjs/server` directly.
 - npm run build: Builds the application for production.
 - npm run start: Starts the server in production.
 - npm run db:seed: Seeds sample transactions for the local test users.
+- npm run db:local -- start|stop|status|url: Runs a local PostgreSQL without Docker.
+- npm test: Runs the unit tests.
+- npm run test:integration: Runs the database-backed isolation tests.
 - npm run prepare: Prepares the project by generating the Prisma client and setting up Husky hooks.
 
 ## 🌟 Future Improvements
