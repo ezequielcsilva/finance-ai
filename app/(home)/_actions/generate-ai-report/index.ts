@@ -1,7 +1,7 @@
 "use server";
 
 import { db } from "@/app/_lib/prisma";
-import { auth, clerkClient } from "@clerk/nextjs/server";
+import { getCurrentUser } from "@/app/_lib/auth";
 import OpenAI from "openai";
 import { GenerateAiReportSchema, generateAiReportSchema } from "./schema";
 
@@ -13,12 +13,11 @@ export const generateAiReport = async ({
   year,
 }: GenerateAiReportSchema) => {
   generateAiReportSchema.parse({ month, year });
-  const { userId } = await auth();
-  if (!userId) {
+  const user = await getCurrentUser();
+  if (!user) {
     throw new Error("Unauthorized");
   }
-  const user = await clerkClient().users.getUser(userId);
-  const hasPremiumPlan = user.publicMetadata.subscriptionPlan === "premium";
+  const hasPremiumPlan = user.subscriptionPlan === "premium";
   if (!hasPremiumPlan) {
     throw new Error("You need a premium plan to generate AI reports");
   }
@@ -29,9 +28,10 @@ export const generateAiReport = async ({
   const openAi = new OpenAI({
     apiKey: process.env.OPENAI_API_KEY,
   });
-  // pegar as transações do mês recebido
+  // pegar as transações do mês recebido (apenas do usuário logado)
   const transactions = await db.transaction.findMany({
     where: {
+      userId: user.id,
       date: {
         gte: new Date(`${year}-${month}-01`),
         lt: new Date(Number(year), Number(month), 0),

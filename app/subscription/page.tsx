@@ -1,4 +1,3 @@
-import { auth, clerkClient } from "@clerk/nextjs/server";
 import Navbar from "../_components/navbar";
 import { redirect } from "next/navigation";
 import { Card, CardContent, CardHeader } from "../_components/ui/card";
@@ -6,15 +5,16 @@ import { CheckIcon, XIcon } from "lucide-react";
 import AcquirePlanButton from "./_components/acquire-plan-button";
 import { Badge } from "../_components/ui/badge";
 import { getCurrentMonthTransactions } from "../_data/get-current-month-transactions";
+import { getCurrentUser } from "../_lib/auth";
+import { isStripeMocked } from "../_lib/stripe-mock";
 
 const SubscriptionPage = async () => {
-  const { userId } = await auth();
-  if (!userId) {
+  const user = await getCurrentUser();
+  if (!user) {
     redirect("/login");
   }
-  const user = await clerkClient().users.getUser(userId);
   const currentMonthTransactions = await getCurrentMonthTransactions();
-  const hasPremiumPlan = user.publicMetadata.subscriptionPlan == "premium";
+  const hasPremiumPlan = user.subscriptionPlan === "premium";
   return (
     <>
       <Navbar />
@@ -72,7 +72,11 @@ const SubscriptionPage = async () => {
                 <CheckIcon className="text-primary" />
                 <p>Relatórios de IA</p>
               </div>
-              <AcquirePlanButton />
+              <AcquirePlanButton
+                hasPremiumPlan={hasPremiumPlan}
+                email={user.email}
+                isStripeMocked={isStripeMocked()}
+              />
             </CardContent>
           </Card>
         </div>

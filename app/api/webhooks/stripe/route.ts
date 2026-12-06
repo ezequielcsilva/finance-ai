@@ -1,4 +1,4 @@
-import { clerkClient } from "@clerk/nextjs/server";
+import { updateUserSubscription } from "@/app/_lib/auth";
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
 
@@ -29,14 +29,14 @@ export const POST = async (request: Request) => {
       if (!clerkUserId) {
         return NextResponse.error();
       }
-      await clerkClient().users.updateUser(clerkUserId, {
-        privateMetadata: {
-          stripeCustomerId: customer,
-          stripeSubscriptionId: subscription,
-        },
-        publicMetadata: {
-          subscriptionPlan: "premium",
-        },
+      await updateUserSubscription(clerkUserId, {
+        subscriptionPlan: "premium",
+        stripeCustomerId:
+          typeof customer === "string" ? customer : (customer?.id ?? null),
+        stripeSubscriptionId:
+          typeof subscription === "string"
+            ? subscription
+            : (subscription?.id ?? null),
       });
       break;
     }
@@ -49,14 +49,10 @@ export const POST = async (request: Request) => {
       if (!clerkUserId) {
         return NextResponse.error();
       }
-      await clerkClient().users.updateUser(clerkUserId, {
-        privateMetadata: {
-          stripeCustomerId: null,
-          stripeSubscriptionId: null,
-        },
-        publicMetadata: {
-          subscriptionPlan: null,
-        },
+      await updateUserSubscription(clerkUserId, {
+        subscriptionPlan: null,
+        stripeCustomerId: null,
+        stripeSubscriptionId: null,
       });
     }
   }

@@ -1,9 +1,9 @@
 "use client";
 
-import { UserButton } from "@clerk/nextjs";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import UserMenu from "./user-menu";
 
 const Navbar = () => {
   const pathname = usePathname();
@@ -42,7 +42,7 @@ const Navbar = () => {
           Assinatura
         </Link>
       </div>
-      <UserButton showName />
+      <UserMenu />
     </nav>
   );
 };

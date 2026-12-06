@@ -141,17 +141,83 @@ DATABASE_URL=your_database_url
 APP_URL=your_deployment_url
 ```
 
+To run without these credentials, see [Running locally without external credentials](#-running-locally-without-external-credentials).
+
 4. Start the development server:
 
 ```bash
   npm run dev
 ```
 
+## 🧪 Running locally without external credentials
+
+For development and automated tests the app can run with **no Clerk, Stripe or
+OpenAI keys**, using a local authentication provider with seeded test users.
+
+1. Start PostgreSQL (or point `DATABASE_URL` to any Postgres instance):
+
+   ```bash
+   docker compose up -d
+   ```
+
+2. Create a `.env` file with only:
+
+   ```bash
+   DATABASE_URL="postgresql://postgres:password@localhost:5432/finance-ai"
+   AUTH_PROVIDER=local
+   ```
+
+3. Apply the migrations and seed the test users' transactions:
+
+   ```bash
+   npx prisma migrate deploy
+   npm run db:seed
+   ```
+
+4. Start the app and open http://localhost:3000/login:
+
+   ```bash
+   npm run dev
+   ```
+
+   The login page lists the seeded users. Pick one to sign in; use **Sair** in
+   the navbar to sign out and switch users.
+
+| User        | Id                 | Plan    | Use it to test                          |
+| ----------- | ------------------ | ------- | --------------------------------------- |
+| Ana Local   | `local_user_ana`   | Basic   | 10 transactions/month limit, upsell     |
+| Bruno Local | `local_user_bruno` | Premium | Unlimited transactions, AI report       |
+
+Each user only sees and changes their own transactions. The users are defined
+in `prisma/fixtures/local-users.json`; the seed only touches rows of these
+`local_` ids, so it never affects real users' data.
+
+**How the integrations behave in local mode**
+
+- **Clerk**: not loaded at all. The session is an `httpOnly` cookie holding a
+  seeded user id; any other id is rejected.
+- **Stripe**: when `STRIPE_SECRET_KEY` is empty, "Adquirir plano" simulates the
+  checkout and switches the user to premium (and "Cancelar plano" back), in
+  memory, until the dev server restarts. With Stripe keys set, the real checkout
+  runs.
+- **OpenAI**: when `OPENAI_API_KEY` is empty, the AI report returns a sample
+  report.
+
+**Safety**: `AUTH_PROVIDER=local` is refused whenever `NODE_ENV=production` or
+`VERCEL_ENV=production`, so `next build`, `next start` and production deploys
+fail with an explicit error instead of exposing the local login. Production
+keeps using Clerk, which is the default when `AUTH_PROVIDER` is not set.
+
+All authentication goes through `app/_lib/auth` (`getCurrentUserId`,
+`requireUserId`, `getCurrentUser`, `updateUserSubscription`); application code
+should not import `@clerk/nextjs/server` directly.
+
 ## 🧑‍💻 Scripts
 
 - npm run dev: Starts the development server.
 - npm run build: Builds the application for production.
 - npm run start: Starts the server in production.
+- npm run db:seed: Seeds sample transactions for the local test users.
 - npm run prepare: Prepares the project by generating the Prisma client and setting up Husky hooks.
 
 ## 🌟 Future Improvements

@@ -2,11 +2,13 @@ import Image from "next/image";
 import { Button } from "../_components/ui/button";
 import { LogInIcon } from "lucide-react";
 import { SignInButton } from "@clerk/nextjs";
-import { auth } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
+import { getAuthProviderName, getCurrentUserId } from "../_lib/auth";
+import { LOCAL_USERS } from "../_lib/auth/local-users";
+import { signInLocal } from "./_actions/local-auth";
 
 const LoginPage = async () => {
-  const { userId } = await auth();
+  const userId = await getCurrentUserId();
   if (userId) {
     redirect("/");
   }
@@ -27,12 +29,31 @@ const LoginPage = async () => {
           monitorar suas movimentações, e oferecer insights personalizados,
           facilitando o controle do seu orçamento.
         </p>
-        <SignInButton>
-          <Button variant="outline">
-            <LogInIcon className="mr-2" />
-            Fazer login ou criar conta
-          </Button>
-        </SignInButton>
+        {getAuthProviderName() === "local" ? (
+          <div className="space-y-3">
+            <p className="text-sm text-yellow-500">
+              Autenticação local (somente desenvolvimento/testes). Escolha um
+              usuário de teste:
+            </p>
+            {LOCAL_USERS.map((user) => (
+              <form key={user.id} action={signInLocal}>
+                <input type="hidden" name="userId" value={user.id} />
+                <Button type="submit" variant="outline" className="w-full">
+                  <LogInIcon className="mr-2" />
+                  Entrar como {user.name}
+                  {user.subscriptionPlan === "premium" ? " (premium)" : ""}
+                </Button>
+              </form>
+            ))}
+          </div>
+        ) : (
+          <SignInButton>
+            <Button variant="outline">
+              <LogInIcon className="mr-2" />
+              Fazer login ou criar conta
+            </Button>
+          </SignInButton>
+        )}
       </div>
       {/* DIREITA */}
       <div className="relative h-full w-full">

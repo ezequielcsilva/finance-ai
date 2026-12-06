@@ -1,7 +1,7 @@
 "use server";
 
 import { db } from "@/app/_lib/prisma";
-import { auth } from "@clerk/nextjs/server";
+import { requireUserId } from "@/app/_lib/auth";
 import {
   TransactionCategory,
   TransactionPaymentMethod,
@@ -22,9 +22,16 @@ interface UpsertTransactionParams {
 
 export const upsertTransaction = async (params: UpsertTransactionParams) => {
   upsertTransactionSchema.parse(params);
-  const { userId } = await auth();
-  if (!userId) {
-    throw new Error("Unauthorized");
+  const userId = await requireUserId();
+  if (params.id) {
+    // Only the owner may edit an existing transaction.
+    const existing = await db.transaction.findFirst({
+      where: { id: params.id, userId },
+      select: { id: true },
+    });
+    if (!existing) {
+      throw new Error("Transaction not found");
+    }
   }
   await db.transaction.upsert({
     update: { ...params, userId },

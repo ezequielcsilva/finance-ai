@@ -1,6 +1,16 @@
 import { clerkMiddleware } from "@clerk/nextjs/server";
+import { NextResponse } from "next/server";
+import { getAuthProviderName } from "./app/_lib/auth/config";
 
-export default clerkMiddleware();
+// The local provider (development/test only) needs no middleware: pages read
+// the session cookie directly. getAuthProviderName() throws if local auth is
+// configured in production.
+const middleware =
+  getAuthProviderName() === "local"
+    ? () => NextResponse.next()
+    : clerkMiddleware();
+
+export default middleware;
 
 export const config = {
   matcher: [

@@ -1,13 +1,10 @@
 "use server";
 
-import { auth } from "@clerk/nextjs/server";
+import { requireUserId } from "@/app/_lib/auth";
 import Stripe from "stripe";
 
 export const createStripeCheckout = async () => {
-  const { userId } = await auth();
-  if (!userId) {
-    throw new Error("Unauthorized");
-  }
+  const userId = await requireUserId();
   if (!process.env.STRIPE_SECRET_KEY) {
     throw new Error("Stripe secret key not found");
   }
@@ -21,6 +18,7 @@ export const createStripeCheckout = async () => {
     cancel_url: process.env.NEXT_PUBLIC_APP_URL,
     subscription_data: {
       metadata: {
+        // Key kept for compatibility with existing subscriptions.
         clerk_user_id: userId,
       },
     },

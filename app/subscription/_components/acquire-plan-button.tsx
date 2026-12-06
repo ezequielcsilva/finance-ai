@@ -2,13 +2,26 @@
 
 import { Button } from "@/app/_components/ui/button";
 import { createStripeCheckout } from "../_actions/create-stripe-checkout";
+import { setMockSubscription } from "../_actions/mock-subscription";
 import { loadStripe } from "@stripe/stripe-js";
-import { useUser } from "@clerk/nextjs";
 import Link from "next/link";
 
-const AcquirePlanButton = () => {
-  const { user } = useUser();
+interface AcquirePlanButtonProps {
+  hasPremiumPlan: boolean;
+  email: string | null;
+  isStripeMocked: boolean;
+}
+
+const AcquirePlanButton = ({
+  hasPremiumPlan,
+  email,
+  isStripeMocked,
+}: AcquirePlanButtonProps) => {
   const handleAcquirePlanClick = async () => {
+    if (isStripeMocked) {
+      await setMockSubscription("premium");
+      return;
+    }
     const { sessionId } = await createStripeCheckout();
     if (!process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY) {
       throw new Error("Stripe publishable key not found");
@@ -21,12 +34,22 @@ const AcquirePlanButton = () => {
     }
     await stripe.redirectToCheckout({ sessionId });
   };
-  const hasPremiumPlan = user?.publicMetadata.subscriptionPlan == "premium";
   if (hasPremiumPlan) {
+    if (isStripeMocked) {
+      return (
+        <Button
+          className="w-full rounded-full font-bold"
+          variant="link"
+          onClick={() => setMockSubscription(null)}
+        >
+          Cancelar plano (Stripe simulado)
+        </Button>
+      );
+    }
     return (
       <Button className="w-full rounded-full font-bold" variant="link">
         <Link
-          href={`${process.env.NEXT_PUBLIC_STRIPE_CUSTOMER_PORTAL_URL as string}?prefilled_email=${user.emailAddresses[0].emailAddress}`}
+          href={`${process.env.NEXT_PUBLIC_STRIPE_CUSTOMER_PORTAL_URL as string}?prefilled_email=${email ?? ""}`}
         >
           Gerenciar plano
         </Link>
@@ -38,7 +61,7 @@ const AcquirePlanButton = () => {
       className="w-full rounded-full font-bold"
       onClick={handleAcquirePlanClick}
     >
-      Adquirir plano
+      {isStripeMocked ? "Adquirir plano (Stripe simulado)" : "Adquirir plano"}
     </Button>
   );
 };

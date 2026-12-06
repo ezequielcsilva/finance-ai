@@ -1,13 +1,10 @@
 import { db } from "@/app/_lib/prisma";
 import { TransactionType } from "@prisma/client";
 import { TotalExpensePerCategory, TransactionPercentagePerType } from "./types";
-import { auth } from "@clerk/nextjs/server";
+import { requireUserId } from "@/app/_lib/auth";
 
 export const getDashboard = async (month: string, year: string) => {
-  const { userId } = await auth();
-  if (!userId) {
-    throw new Error("Unauthorized");
-  }
+  const userId = await requireUserId();
 
   const where = {
     userId,

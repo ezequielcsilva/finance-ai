@@ -1,0 +1,14 @@
+[
+  {
+    "id": "local_user_ana",
+    "name": "Ana Local",
+    "email": "ana@finance-ai.local",
+    "subscriptionPlan": null
+  },
+  {
+    "id": "local_user_bruno",
+    "name": "Bruno Local",
+    "email": "bruno@finance-ai.local",
+    "subscriptionPlan": "premium"
+  }
+]

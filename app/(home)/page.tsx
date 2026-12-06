@@ -1,4 +1,3 @@
-import { auth, clerkClient } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 import Navbar from "../_components/navbar";
 import SummaryCards from "./_components/summary-cards";
@@ -10,6 +9,7 @@ import ExpensesPerCategory from "./_components/expenses-per-category";
 import LastTransactions from "./_components/last-transactions";
 import AiReportButton from "./_components/ai-report-button";
 import { canUserAddTransaction } from "../_data/can-user-add-transaction";
+import { getCurrentUser } from "../_lib/auth";
 
 interface HomeProps {
   searchParams: {
@@ -19,8 +19,8 @@ interface HomeProps {
 }
 
 const Home = async ({ searchParams: { month, year } }: HomeProps) => {
-  const { userId } = await auth();
-  if (!userId) {
+  const user = await getCurrentUser();
+  if (!user) {
     redirect("/login");
   }
 
@@ -37,7 +37,6 @@ const Home = async ({ searchParams: { month, year } }: HomeProps) => {
 
   const dashboard = await getDashboard(month, year);
   const userCanAddTransaction = await canUserAddTransaction();
-  const user = await clerkClient().users.getUser(userId);
   return (
     <>
       <Navbar />
@@ -48,9 +47,7 @@ const Home = async ({ searchParams: { month, year } }: HomeProps) => {
             <AiReportButton
               month={month}
               year={year}
-              hasPremiumPlan={
-                user.publicMetadata.subscriptionPlan === "premium"
-              }
+              hasPremiumPlan={user.subscriptionPlan === "premium"}
             />
             <TimeSelect />
           </div>
